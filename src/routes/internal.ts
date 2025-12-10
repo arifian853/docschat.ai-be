@@ -10,6 +10,7 @@ import { SystemPrompt } from '../models/SystemPrompt';
 import { Usage } from '../models/Usage';
 import { User } from '../models/User';
 import { KnowledgeBase } from '../models/KnowledgeBase';
+import { File } from '../models/File';
 import { sendSuccess, sendError } from '../utils/response';
 
 const router = express.Router();
@@ -258,6 +259,104 @@ router.get('/users/:userId/validate', async (req: Request, res: Response): Promi
         sendSuccess(res, 'User valid', { userId });
     } catch (error: unknown) {
         const message = error instanceof Error ? error.message : 'Failed to validate user';
+        sendError(res, message, undefined, 500);
+    }
+});
+
+// =============================================================================
+// Files
+// =============================================================================
+
+/**
+ * Create file record after Cloudinary upload
+ * POST /api/internal/files/:userId
+ */
+router.post('/files/:userId', async (req: Request, res: Response): Promise<void> => {
+    try {
+        const { userId } = req.params;
+        const {
+            filename,
+            originalName,
+            mimeType,
+            size,
+            knowledgeBaseId,
+            cloudinaryUrl,
+            cloudinaryPublicId,
+            documentId,
+            chunkCount,
+            status = 'indexed'
+        } = req.body;
+
+        const file = await File.create({
+            userId,
+            filename: filename || originalName,
+            originalName,
+            mimeType,
+            size,
+            knowledgeBaseId,
+            cloudinaryUrl,
+            cloudinaryPublicId,
+            documentId,
+            chunkCount,
+            status,
+        });
+
+        sendSuccess(res, 'File record created', {
+            id: file._id,
+            documentId: file.documentId,
+            filename: file.filename,
+            status: file.status,
+        }, 201);
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'Failed to create file record';
+        sendError(res, message, undefined, 500);
+    }
+});
+
+/**
+ * Get files for a user
+ * GET /api/internal/files/:userId
+ */
+router.get('/files/:userId', async (req: Request, res: Response): Promise<void> => {
+    try {
+        const { userId } = req.params;
+        const { knowledgeBaseId } = req.query;
+
+        const query: Record<string, unknown> = { userId };
+        if (knowledgeBaseId) query.knowledgeBaseId = knowledgeBaseId;
+
+        const files = await File.find(query)
+            .populate('knowledgeBaseId', 'name')
+            .sort('-createdAt');
+
+        sendSuccess(res, 'Files retrieved', files);
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'Failed to get files';
+        sendError(res, message, undefined, 500);
+    }
+});
+
+/**
+ * Delete file record
+ * DELETE /api/internal/files/:userId/:documentId
+ */
+router.delete('/files/:userId/:documentId', async (req: Request, res: Response): Promise<void> => {
+    try {
+        const { userId, documentId } = req.params;
+
+        const file = await File.findOneAndDelete({
+            userId,
+            documentId,
+        });
+
+        if (!file) {
+            sendError(res, 'File not found', undefined, 404);
+            return;
+        }
+
+        sendSuccess(res, 'File record deleted');
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'Failed to delete file';
         sendError(res, message, undefined, 500);
     }
 });

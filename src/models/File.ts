@@ -4,6 +4,7 @@ export interface IFile extends Document {
     _id: mongoose.Types.ObjectId;
     userId: mongoose.Types.ObjectId;
     knowledgeBaseId?: mongoose.Types.ObjectId;
+    documentId?: string; // UUID from backend-AI
     filename: string;
     originalName: string;
     mimeType: string;
@@ -27,6 +28,9 @@ const fileSchema = new Schema<IFile>(
         knowledgeBaseId: {
             type: Schema.Types.ObjectId,
             ref: 'KnowledgeBase',
+        },
+        documentId: {
+            type: String, // UUID from backend-AI
         },
         filename: {
             type: String,

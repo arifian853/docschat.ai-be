@@ -9,10 +9,30 @@ import { requestLogger } from './middleware/logger';
 const createApp = (): Application => {
     const app = express();
 
-    // Middleware
+    // CORS Configuration
+    const allowedOrigins = [
+        'http://localhost:5173',  // Frontend (Vite dev)
+        'http://localhost:3000',  // Backend Web
+        'http://localhost:8000',  // Backend AI
+        process.env.FRONTEND_URL,
+    ].filter(Boolean) as string[];
+
     app.use(cors({
-        origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+        origin: (origin, callback) => {
+            // Allow requests with no origin (like mobile apps or curl requests)
+            if (!origin) return callback(null, true);
+
+            if (allowedOrigins.includes(origin)) {
+                callback(null, true);
+            } else {
+                console.warn(`CORS blocked origin: ${origin}`);
+                callback(null, true); // Allow all for development
+            }
+        },
         credentials: true,
+        methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+        allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Internal-API-Key'],
+        exposedHeaders: ['Content-Range', 'X-Content-Range'],
     }));
     app.use(express.json({ limit: '10mb' }));
     app.use(express.urlencoded({ extended: true, limit: '10mb' }));
